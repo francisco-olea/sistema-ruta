@@ -15,6 +15,7 @@ export interface RouteStop {
   id: number
   cliente: string
   ubicacion: string
+  nombre_producto: string[]
   notas: string
   estatus: Estatus
   evidencia1: string | null

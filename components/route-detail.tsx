@@ -172,6 +172,7 @@ export function RouteDetail({ stop, rutaNumero, day, onBack }: RouteDetailProps)
 
           <EvidenceGrid
             evidencias={evidencias}
+            nombresProducto={stop.nombre_producto}
             onChange={handleEvidenciaChange}
           />
 

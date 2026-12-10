@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS renta.registros_ruta (
   evidencia3 TEXT,
   evidencia4 TEXT,
   evidencia5 TEXT,
+  nombre_producto TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
   firma TEXT,
   hora_firma TIME,
   ruta SMALLINT NOT NULL CHECK (ruta > 0),

@@ -15,6 +15,7 @@ type RouteStopResponse = {
   id: number
   cliente: string
   ubicacion: string
+  nombre_producto: string[]
   notas: string
   estatus: "Pendiente" | "Listo" | "Cerrado" | "Material Estorbando" | "Notas"
   evidencia1: string | null
@@ -44,7 +45,24 @@ function toUiStatus(estatus: RouteStatus) {
   }
 }
 
+function normalizeProductName(value: string) {
+  return value
+    .replaceAll("Ã‘", "Ñ")
+    .replaceAll("Ã±", "ñ")
+    .replaceAll("Ã¡", "á")
+    .replaceAll("Ã©", "é")
+    .replaceAll("Ã­", "í")
+    .replaceAll("Ã³", "ó")
+    .replaceAll("Ãº", "ú")
+    .trim()
+}
+
 export async function GET() {
+  await pool.query(
+    `ALTER TABLE renta.registros_ruta
+     ADD COLUMN IF NOT EXISTS nombre_producto TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`
+  )
+
   await pool.query(
     `
       DO $$
@@ -96,6 +114,7 @@ export async function GET() {
             WHEN o.estado = 'cancelado' THEN 'en_proceso'::renta.estatus_ruta
             ELSE 'pendiente'::renta.estatus_ruta
           END AS estatus,
+          COALESCE(o.producto_nombres, ARRAY[]::TEXT[]) AS nombre_producto,
           o.ruta,
           CASE
             WHEN LOWER(BTRIM(day_token.raw_day)) = 'lunes' THEN 'Lunes'
@@ -127,6 +146,7 @@ export async function GET() {
           ubicacion,
           notas,
           estatus,
+          nombre_producto,
           ruta,
           dia,
           fecha
@@ -138,10 +158,34 @@ export async function GET() {
         ubicacion,
         notas,
         estatus,
+        nombre_producto,
         ruta,
         dia,
         CURRENT_DATE AS fecha
       FROM missing_days
+    `
+  )
+
+  await pool.query(
+    `
+      WITH nombres_asignados AS (
+        SELECT
+          orden_id,
+          array_agg(nombre_asignado ORDER BY id) AS nombres
+        FROM renta.productos_asignados
+        WHERE estado = 'activo'
+        GROUP BY orden_id
+      )
+      UPDATE renta.registros_ruta r
+      SET nombre_producto = CASE
+        WHEN COALESCE(cardinality(r.nombre_producto), 0) > 0 THEN r.nombre_producto
+        WHEN COALESCE(cardinality(n.nombres), 0) > 0 THEN n.nombres
+        WHEN COALESCE(cardinality(o.producto_nombres), 0) > 0 THEN o.producto_nombres
+        ELSE r.nombre_producto
+      END
+      FROM renta.ordenes o
+      LEFT JOIN nombres_asignados n ON n.orden_id = o.id
+      WHERE r.orden_id = o.id
     `
   )
 
@@ -166,6 +210,7 @@ export async function GET() {
       ubicacion: string
       notas: string
       estatus: RouteStatus
+      nombre_producto: string[] | null
       evidencia1: string | null
       evidencia2: string | null
       evidencia3: string | null
@@ -183,6 +228,7 @@ export async function GET() {
           ubicacion,
           notas,
           estatus,
+          nombre_producto,
           evidencia1,
           evidencia2,
           evidencia3,
@@ -224,6 +270,9 @@ export async function GET() {
       ubicacion: row.ubicacion,
       notas: row.notas ?? "",
       estatus: toUiStatus(row.estatus),
+      nombre_producto: (row.nombre_producto ?? [])
+        .map(normalizeProductName)
+        .filter((nombre) => nombre.length > 0),
       evidencia1: row.evidencia1,
       evidencia2: row.evidencia2,
       evidencia3: row.evidencia3,

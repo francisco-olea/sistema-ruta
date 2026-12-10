@@ -71,13 +71,23 @@ export function EvidenceCapture({ label, value, onChange, disabled = false }: Ev
 
 export function EvidenceGrid({
   evidencias,
+  nombresProducto = [],
   onChange,
   disabled = false,
 }: {
   evidencias: (string | null)[]
+  nombresProducto?: string[]
   onChange: (index: number, value: string | null) => void
   disabled?: boolean
 }) {
+  const nombres = nombresProducto
+    .map((nombre) => nombre.trim())
+    .filter((nombre) => nombre.length > 0)
+    .slice(0, 5)
+  const evidenciasAMostrar = nombres.length > 0
+    ? nombres.map((nombre, index) => ({ label: nombre, index }))
+    : [0, 1, 2, 3, 4].map((index) => ({ label: `Evidencia ${index + 1}`, index }))
+
   return (
     <div className="flex flex-col gap-2">
       <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
@@ -85,12 +95,12 @@ export function EvidenceGrid({
         Evidencias
       </label>
       <div className="flex flex-wrap gap-3">
-        {[0, 1, 2, 3, 4].map((i) => (
+        {evidenciasAMostrar.map(({ label, index }) => (
           <EvidenceCapture
-            key={i}
-            label={`Evidencia ${i + 1}`}
-            value={evidencias[i]}
-            onChange={(val) => onChange(i, val)}
+            key={`${index}-${label}`}
+            label={label}
+            value={evidencias[index]}
+            onChange={(val) => onChange(index, val)}
             disabled={disabled}
           />
         ))}
